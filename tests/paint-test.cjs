@@ -1,0 +1,15 @@
+const fs=require('node:fs');const vm=require('node:vm');const assert=require('node:assert/strict');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../app/src/main/assets/index.html'),'utf8');
+const code=html.slice(html.indexOf('function neutralInverse'),html.indexOf('async function render'));
+const env=vm.createContext({});vm.runInContext(code,env);
+const calls=[];const ctx={fillStyle:'#ffffff',strokeStyle:'#000000'};
+for(const method of ['fill','stroke','fillRect','strokeRect','fillText','strokeText','drawImage','putImageData'])ctx[method]=function(...args){calls.push([method,this.fillStyle,this.strokeStyle,...args]);};
+const originalDraw=ctx.drawImage, originalFill=ctx.fill;
+const undo=env.selectiveNight(ctx);
+ctx.fillRect(0,0,10,10);assert.equal(calls.at(-1)[1],'rgba(0,0,0,1)');assert.equal(ctx.fillStyle,'#ffffff');
+ctx.fillStyle='#000000';ctx.fillText('Text',0,0);assert.equal(calls.at(-1)[1],'#ffffff');assert.equal(ctx.fillStyle,'#000000');
+ctx.stroke();assert.equal(calls.at(-1)[2],'rgba(255,255,255,1)');
+ctx.fillStyle='#ff0000';ctx.fill();assert.equal(calls.at(-1)[1],'#ff0000');
+const image={pixel:[12,43,229,255]};ctx.drawImage(image,0,0);assert.equal(calls.at(-1)[3],image);assert.equal(ctx.drawImage,originalDraw);assert.deepEqual(image.pixel,[12,43,229,255]);
+undo();assert.equal(ctx.fill,originalFill);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1,1);assert.equal(calls.at(-1)[1],'#ffffff');
+console.log('PASS: background, text, stroke, colour, image identity, restoration');
